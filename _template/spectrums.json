@@ -1,0 +1,44 @@
+[
+  {
+    "folder": "Masculine-Feminine",
+    "left": "Masculine",
+    "right": "Feminine",
+    "left_icon": "<svg viewBox=\"153 245 360 380\"><circle cx=\"283\" cy=\"485\" r=\"97\"/><path d=\"M352 416 L480 288 M396 288 H480 V372\"/></svg>",
+    "right_icon": "<svg viewBox=\"1504 253 360 380\"><circle cx=\"1684\" cy=\"383\" r=\"97\"/><path d=\"M1684 480 V600 M1642 558 H1726\"/></svg>"
+  },
+  {
+    "folder": "Soft-Hard",
+    "left": "Soft",
+    "right": "Hard",
+    "left_icon": "<svg viewBox=\"0 0 360 380\"><path d=\"M108 262 H258 a52 52 0 0 0 2-104 a78 78 0 0 0-150 4 a50 50 0 0 0-2 100 Z\"/></svg>",
+    "right_icon": "<svg viewBox=\"0 0 360 380\"><path d=\"M232 58 L98 214 H182 L134 330 L270 168 H186 Z\"/></svg>"
+  },
+  {
+    "folder": "Playful-Serious",
+    "left": "Playful",
+    "right": "Serious",
+    "left_icon": "<svg viewBox=\"0 0 360 380\"><circle cx=\"180\" cy=\"190\" r=\"128\"/><path d=\"M116 158 q22-30 44 0 M200 158 q22-30 44 0 M128 206 H232 a52 52 0 0 1-104 0 Z\"/></svg>",
+    "right_icon": "<svg viewBox=\"0 0 360 380\"><circle cx=\"180\" cy=\"190\" r=\"128\"/><path d=\"M116 168 q22-24 44 0 M200 168 q22-24 44 0 M148 236 H212\"/></svg>"
+  },
+  {
+    "folder": "Grandiose-Intimate",
+    "left": "Grandiose",
+    "right": "Intimate",
+    "left_icon": "<svg viewBox=\"0 0 360 380\"><circle class=\"dot\" cx=\"180\" cy=\"190\" r=\"15\"/><path d=\"M150 160 L80 90 M80 140 V90 H130 M210 160 L280 90 M230 90 H280 V140 M150 220 L80 290 M80 240 V290 H130 M210 220 L280 290 M230 290 H280 V240\"/></svg>",
+    "right_icon": "<svg viewBox=\"0 0 360 380\"><circle class=\"dot\" cx=\"180\" cy=\"190\" r=\"15\"/><path d=\"M80 90 L145 155 M95 155 H145 V105 M280 90 L215 155 M265 155 H215 V105 M80 290 L145 225 M95 225 H145 V275 M280 290 L215 225 M265 225 H215 V275\"/></svg>"
+  },
+  {
+    "folder": "Warm-Cold",
+    "left": "Warm",
+    "right": "Cold",
+    "left_icon": "SUN:66:100:138",
+    "right_icon": "<svg viewBox=\"0 0 360 380\"><path d=\"M180 52 V328 M42 190 H318 M140 72 L180 112 L220 72 M140 308 L180 268 L220 308 M62 150 L102 190 L62 230 M298 150 L258 190 L298 230\"/></svg>"
+  },
+  {
+    "folder": "Bright-Dark",
+    "left": "Bright",
+    "right": "Dark",
+    "left_icon": "SUN:52:94:140",
+    "right_icon": "<svg viewBox=\"0 0 360 380\"><path d=\"M196 70 a124 124 0 1 0 112 176 a98 98 0 0 1-112-176 Z\"/></svg>"
+  }
+]

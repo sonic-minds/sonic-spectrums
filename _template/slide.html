@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<meta name="claude:search" content="Interactive presentation slides for a sound workshop exercise called Sonic Spectrums: on each slide, drag a handle along a line between two opposite qualities, such as masculine and feminine or warm and cold. Step through the spectrums like a slide deck, play three sounds for each side and pick the one that fits best, and place each participant's answer to see the room's average. Dark, minimal slides with a white slider and a yellow average marker; a semantic differential or rating scale.">
+<style>
+@font-face { font-family: 'Albert Sans'; font-style: normal; font-weight: 400 800; font-display: block; src: url(data:font/woff2;base64,__FONT__) format('woff2'); }
+
+/* Sonic Minds tokens (from Audition's shared/tokens.css), dark mode as in base.css */
+:root {
+  color-scheme: dark;
+  --sm-yellow: #FFE600;
+  --sm-ink: #1A1A1A;
+  --sm-white: #FFFFFF;
+  --sm-font: "Albert Sans", "Helvetica Neue", Arial, sans-serif;
+  --sm-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sm-dur-fast: 150ms;
+  --sm-dur: 300ms;
+  --sm-dur-reveal: 600ms;
+  --body: rgba(255, 255, 255, 0.6);
+  --quiet: rgba(255, 255, 255, 0.45);
+  --line: rgba(255, 255, 255, 0.85);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+body { font-family: var(--sm-font); -webkit-font-smoothing: antialiased; color: var(--sm-white); user-select: none; -webkit-user-select: none; }
+button { font-family: inherit; }
+
+/* A 1920×1080 deck, scaled to fit whatever window it's shown in. Slides sit on top of each other
+   and slide sideways, like a presentation. */
+.deck { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; background: var(--sm-ink);
+  transform-origin: center; transform: translate(-50%, -50%); overflow: hidden; }
+.stage { --pos: 0.5; position: absolute; inset: 0; background: var(--sm-ink); visibility: hidden;
+  transform: translateX(6%); opacity: 0;
+  transition: transform var(--sm-dur-reveal) var(--sm-ease), opacity var(--sm-dur-reveal) var(--sm-ease), visibility 0s linear var(--sm-dur-reveal); }
+.stage.before { transform: translateX(-6%); }
+.stage.active { visibility: visible; transform: none; opacity: 1; transition-delay: 0s; }
+
+.title { position: absolute; left: 44px; top: 52px; margin: 0; font: 400 38px/1 var(--sm-font); color: var(--sm-white); letter-spacing: 0.005em; }
+
+/* ---- Poles ------------------------------------------------------------- */
+.pole { position: absolute; inset: 0; pointer-events: none; }
+.pole.l svg { left: 167px; }
+.pole.r svg { left: 1407px; }
+.pole svg { position: absolute; top: 280px; width: 346px; height: 365px; overflow: visible;
+  transition: transform var(--sm-dur) var(--sm-ease), opacity var(--sm-dur) var(--sm-ease); }
+.pole svg .dot { fill: var(--sm-white); stroke: none; }
+.pole svg :not(.dot) { fill: none; stroke: var(--sm-white); stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; }
+.pole .label { position: absolute; top: 868px; transform: translateX(-50%); font: 400 34px/1 var(--sm-font); letter-spacing: 0.01em;
+  transition: opacity var(--sm-dur) var(--sm-ease), color var(--sm-dur) var(--sm-ease); }
+.pole.l .label { left: 340px; }
+.pole.r .label { left: 1580px; }
+
+/* Each pole leans in as the handle moves toward it */
+.pole.l svg { opacity: calc(0.28 + 0.72 * min(1, (1 - var(--pos)) * 2)); transform: scale(calc(0.9 + 0.2 * (1 - var(--pos)))); }
+.pole.r svg { opacity: calc(0.28 + 0.72 * min(1, var(--pos) * 2));       transform: scale(calc(0.9 + 0.2 * var(--pos))); }
+.pole.l .label { opacity: calc(0.45 + 0.55 * min(1, (1 - var(--pos)) * 2)); }
+.pole.r .label { opacity: calc(0.45 + 0.55 * min(1, var(--pos) * 2)); }
+.dragging .pole svg, .dragging .pole .label { transition: none; }
+
+/* ---- Scale --------------------------------------------------------------- */
+.scale { position: absolute; left: 44px; right: 44px; top: 700px; height: 160px; cursor: pointer; touch-action: none; outline: none; }
+.track { position: absolute; left: 0; right: 0; top: 80px; height: 2px; margin-top: -1px; background: var(--line); }
+.track .mid { position: absolute; left: 50%; top: -9px; width: 2px; height: 20px; margin-left: -1px; background: rgba(255,255,255,0.25); }
+
+.knob { position: absolute; top: 80px; left: calc(var(--pos) * 100%); width: 108px; height: 108px; margin: -54px 0 0 -54px;
+  border-radius: 50%; background: #F2F2F2; pointer-events: none;
+  transition: left var(--sm-dur) var(--sm-ease), transform var(--sm-dur-fast) var(--sm-ease), box-shadow var(--sm-dur) var(--sm-ease); }
+.dragging .knob { transition: transform var(--sm-dur-fast) var(--sm-ease); transform: scale(1.08); }
+.scale:hover .knob { box-shadow: 0 0 0 14px rgba(255,255,255,0.06); }
+.scale:focus-visible .knob { box-shadow: 0 0 0 6px var(--sm-ink), 0 0 0 9px var(--sm-white); }
+
+.readout { position: absolute; top: -24px; left: calc(var(--pos) * 100%); transform: translateX(-50%);
+  font: 600 22px/1 var(--sm-font); color: var(--body); white-space: nowrap; opacity: 0; pointer-events: none;
+  transition: opacity var(--sm-dur) var(--sm-ease); font-variant-numeric: tabular-nums; }
+.dragging .readout, .scale:focus-visible .readout, .stage.moved .readout { opacity: 1; }
+
+/* Placed answers (one per person in the room) and their average */
+.marks { position: absolute; inset: 0; pointer-events: none; }
+.mark { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.7); background: var(--sm-ink);
+  animation: drop var(--sm-dur-reveal) var(--sm-ease) both; }
+.mark.still { animation: none; }
+@keyframes drop { from { opacity: 0; transform: translateY(-24px) scale(0.6); } }
+.avg { position: absolute; top: 80px; width: 4px; height: 56px; margin: -28px 0 0 -2px; background: var(--sm-yellow); border-radius: 2px;
+  transition: left var(--sm-dur-reveal) var(--sm-ease), opacity var(--sm-dur) var(--sm-ease); }
+.avg span { position: absolute; top: -34px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  font: 600 20px/1 var(--sm-font); color: var(--sm-yellow); letter-spacing: 0.02em; }
+.avg[hidden] { display: block; opacity: 0; }
+
+.count { position: absolute; right: 44px; top: 56px; font: 600 22px/1 var(--sm-font); color: var(--quiet); font-variant-numeric: tabular-nums;
+  transition: opacity var(--sm-dur) var(--sm-ease); }
+.count:empty { opacity: 0; }
+
+/* ---- Three sounds per side: click to play, and the one played is that side's pick */
+.sounds { position: absolute; top: 932px; display: flex; gap: 12px; transform: translateX(-50%); z-index: 2; }
+.sounds.l { left: 340px; }
+.sounds.r { left: 1580px; }
+.chip { position: relative; width: 186px; height: 56px; display: inline-flex; align-items: center; gap: 10px; padding: 0 18px 0 10px;
+  border-radius: 9999px; border: 1px solid rgba(255,255,255,0.55); background: transparent; color: var(--sm-white);
+  font: 600 19px/1 var(--sm-font); cursor: pointer; text-align: left;
+  transition: background var(--sm-dur-fast) var(--sm-ease), color var(--sm-dur-fast) var(--sm-ease), border-color var(--sm-dur-fast) var(--sm-ease), transform var(--sm-dur-fast) var(--sm-ease); }
+.chip:hover { background: rgba(255,255,255,0.07); }
+.chip:active { transform: translateY(1px); }
+.chip:focus-visible { outline: 2px solid var(--sm-white); outline-offset: 3px; }
+.chip .ico { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.12); display: grid; place-items: center; flex: none;
+  transition: background var(--sm-dur-fast) var(--sm-ease); }
+.chip .ico svg { width: 13px; height: 13px; fill: currentColor; }
+.chip .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip.empty { border-style: dashed; border-color: rgba(255,255,255,0.3); color: var(--quiet); font-weight: 400; }
+.chip.empty .ico { background: transparent; border: 1px dashed rgba(255,255,255,0.3); }
+.chip.playing .ico { background: var(--sm-white); color: var(--sm-ink); }
+.chip.picked { background: var(--sm-yellow); border-color: var(--sm-yellow); color: var(--sm-ink); }
+.chip.picked .ico { background: rgba(26,26,26,0.12); }
+.chip.picked.playing .ico { background: var(--sm-ink); color: var(--sm-yellow); }
+.chip.target { border-color: var(--sm-yellow); border-style: solid; background: rgba(255,230,0,0.12); color: var(--sm-white); }
+/* Remove a sound: a small × on the pill, shown on hover */
+.slot { position: relative; }
+.slot .x { position: absolute; top: -10px; right: -8px; width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0;
+  background: #3a3a3a; color: var(--sm-white); cursor: pointer; display: grid; place-items: center; opacity: 0; transform: scale(0.8);
+  transition: opacity var(--sm-dur-fast) var(--sm-ease), transform var(--sm-dur-fast) var(--sm-ease), background var(--sm-dur-fast) var(--sm-ease); }
+.slot .x svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; fill: none; }
+.slot:hover .x, .slot .x:focus-visible { opacity: 1; transform: none; }
+.slot .x:hover { background: #555; }
+.slot .x:focus-visible { outline: 2px solid var(--sm-white); outline-offset: 2px; }
+.slot .chip.empty + .x { display: none; }
+
+/* "Removed … Undo", for a few seconds after a sound is removed */
+.toast { position: absolute; left: 50%; bottom: 40px; transform: translate(-50%, 20px); z-index: 6; display: flex; align-items: center; gap: 18px;
+  padding: 10px 10px 10px 26px; border-radius: 9999px; background: #2b2b2b; border: 1px solid rgba(255,255,255,0.18);
+  font: 400 21px/1 var(--sm-font); color: var(--sm-white); opacity: 0; visibility: hidden; white-space: nowrap;
+  transition: opacity var(--sm-dur) var(--sm-ease), transform var(--sm-dur) var(--sm-ease), visibility 0s linear var(--sm-dur); }
+.toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
+.toast button { height: 44px; padding: 0 22px; border-radius: 9999px; border: 0; background: var(--sm-yellow); color: var(--sm-ink);
+  font: 600 19px/1 var(--sm-font); cursor: pointer; }
+.toast button:focus-visible { outline: 2px solid var(--sm-white); outline-offset: 2px; }
+
+/* A thin line along the bottom of the pill shows how far the sound has played */
+.chip .prog { position: absolute; left: 24px; right: 24px; bottom: 6px; height: 2px; border-radius: 1px; background: currentColor; opacity: 0;
+  transform-origin: left; transform: scaleX(var(--p, 0)); }
+.chip.playing .prog { opacity: 0.5; }
+
+/* ---- Deck controls: quiet until the mouse moves ---------------------------------- */
+.ui { opacity: 0; transition: opacity var(--sm-dur-reveal) var(--sm-ease); }
+body.show-ui .ui, .ui:focus-within { opacity: 1; }
+.hint { position: absolute; left: 44px; right: 420px; bottom: 16px; font: 400 15px/1.4 var(--sm-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--quiet); z-index: 3; pointer-events: none; }
+.hint kbd { font: 600 14px/1 var(--sm-font); padding: 2px 7px; border: 1px solid rgba(255,255,255,0.3); border-radius: 3px; color: var(--body); margin: 0 2px; }
+
+.nav { position: absolute; right: 36px; bottom: 8px; display: flex; align-items: center; gap: 6px; z-index: 4; }
+.nav button { height: 48px; min-width: 48px; border-radius: 9999px; border: 1px solid transparent; background: transparent; color: var(--body);
+  font: 600 20px/1 var(--sm-font); cursor: pointer; display: grid; place-items: center; padding: 0 14px;
+  transition: background var(--sm-dur-fast) var(--sm-ease), color var(--sm-dur-fast) var(--sm-ease); }
+.nav button:hover { background: rgba(255,255,255,0.08); color: var(--sm-white); }
+.nav button:focus-visible { outline: 2px solid var(--sm-white); outline-offset: 2px; }
+.nav button:disabled { opacity: 0.3; cursor: default; background: transparent; }
+.nav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.nav .where { font-variant-numeric: tabular-nums; border-color: rgba(255,255,255,0.3); }
+.deck.single .nav .where, .deck.single .nav #prev, .deck.single .nav #next { display: none; }
+.deck.single .hint { right: 44px; }
+
+/* ---- Overview: every spectrum at once, to jump straight to one ------------------- */
+.overview { position: absolute; inset: 0; z-index: 10; background: rgba(20,20,20,0.97); padding: 110px 120px 80px;
+  display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 36px; align-content: center;
+  opacity: 0; visibility: hidden; transition: opacity var(--sm-dur) var(--sm-ease), visibility 0s linear var(--sm-dur); }
+.overview.open { opacity: 1; visibility: visible; transition-delay: 0s; }
+.overview h2 { position: absolute; left: 44px; top: 52px; margin: 0; font: 400 38px/1 var(--sm-font); }
+.overview h2 span { color: var(--quiet); margin-left: 16px; font-size: 24px; }
+.card { position: relative; border: 1px solid rgba(255,255,255,0.2); background: var(--sm-ink); color: var(--sm-white); cursor: pointer;
+  padding: 28px 32px 30px; display: grid; grid-template-rows: auto 1fr auto; text-align: left; min-height: 300px;
+  transition: border-color var(--sm-dur-fast) var(--sm-ease), transform var(--sm-dur-fast) var(--sm-ease); }
+.card:hover { border-color: rgba(255,255,255,0.6); }
+.card:focus-visible { outline: 3px solid var(--sm-white); outline-offset: 4px; }
+.card.current { border-color: var(--sm-yellow); }
+.card .n { font: 600 20px/1 var(--sm-font); color: var(--quiet); font-variant-numeric: tabular-nums; }
+.card .icons { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; }
+.card .icons svg { width: 110px; height: 116px; overflow: visible; }
+.card .icons svg .dot { fill: var(--sm-white); stroke: none; }
+.card .icons svg :not(.dot) { fill: none; stroke: var(--sm-white); stroke-width: 14; stroke-linecap: round; stroke-linejoin: round; }
+.card .line { display: block; position: relative; height: 2px; background: rgba(255,255,255,0.6); margin: 0 4px 22px; }
+.card .line b { position: absolute; top: -9px; left: calc(var(--pos, 0.5) * 100%); width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: #F2F2F2; }
+.card .line u { position: absolute; top: -9px; left: calc(var(--avg) * 100%); width: 3px; height: 20px; margin-left: -1.5px; background: var(--sm-yellow); }
+.card .foot { display: block; }
+.card .names { display: flex; justify-content: space-between; font: 400 26px/1 var(--sm-font); }
+.card .meta { position: absolute; right: 32px; top: 28px; font: 600 18px/1 var(--sm-font); color: var(--quiet); }
+
+.drop { position: absolute; inset: 24px; border: 2px dashed rgba(255,255,255,0.4); display: grid; place-items: center; z-index: 5;
+  font: 600 32px/1 var(--sm-font); color: var(--body); opacity: 0; pointer-events: none; transition: opacity var(--sm-dur-fast) var(--sm-ease); }
+body.over .drop { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<main class="deck" id="deck" aria-roledescription="slide deck">
+  <div class="ui">
+    <div class="hint" id="hint"></div>
+    <nav class="nav" aria-label="Slides">
+      <button type="button" id="prev" aria-label="Previous spectrum"><svg viewBox="0 0 18 18"><path d="M11.5 3.5 6 9l5.5 5.5"/></svg></button>
+      <button type="button" id="where" class="where" aria-label="Show all spectrums"></button>
+      <button type="button" id="next" aria-label="Next spectrum"><svg viewBox="0 0 18 18"><path d="M6.5 3.5 12 9l-5.5 5.5"/></svg></button>
+    </nav>
+  </div>
+  <section class="overview" id="overview" aria-label="All spectrums" aria-hidden="true">
+    <h2>Sonic Spectrums<span>Choose a spectrum</span></h2>
+  </section>
+  <div class="toast" id="toast" role="status"><span id="toastText"></span><button type="button" id="toastUndo">Undo</button></div>
+  <div class="drop" id="drop"></div>
+  <input type="file" id="picker" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.aif,.aiff" hidden>
+</main>
+
+<template id="slide">
+  <section class="stage" aria-roledescription="slide">
+    <h1 class="title">Exercise</h1>
+    <div class="count" aria-live="polite"></div>
+    <div class="pole l" aria-hidden="true"><div class="label"></div></div>
+    <div class="sounds l" role="group"></div>
+    <div class="pole r" aria-hidden="true"><div class="label"></div></div>
+    <div class="sounds r" role="group"></div>
+    <div class="scale" tabindex="0" role="slider" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Neutral">
+      <div class="track"><div class="mid"></div></div>
+      <div class="marks"></div>
+      <div class="avg" hidden><span>Room</span></div>
+      <div class="readout">Neutral</div>
+      <div class="knob"></div>
+    </div>
+  </section>
+</template>
+
+<script>window.SPECTRUMS = __SPECTRUMS__;</script>
+<script>
+{
+  const deck = document.getElementById("deck");
+  const overview = document.getElementById("overview");
+  const SPECTRUMS = window.SPECTRUMS || [];
+  const audio = new Audio();            // one player for the whole deck
+  let player = null;                    // the slot loaded in the player
+  const PLAY = '<svg viewBox="0 0 12 12"><path d="M3 1.5v9l7.5-4.5z"/></svg>';
+  const PAUSE = '<svg viewBox="0 0 12 12"><path d="M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z"/></svg>';
+  const ADD = '<svg viewBox="0 0 12 12"><path d="M5.25 1.5h1.5v3.75h3.75v1.5H6.75v3.75h-1.5V6.75H1.5v-1.5h3.75z"/></svg>';
+  const isAudio = (f) => f && (/^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|flac|ogg|aiff?)$/i.test(f.name));
+
+  // ---- Fit the 1920×1080 deck to the window
+  const fit = () => { deck.style.transform = `translate(-50%, -50%) scale(${Math.min(innerWidth / 1920, innerHeight / 1080)})`; };
+  addEventListener("resize", fit); fit();
+
+  // ---- Sounds dropped in during a session are kept in this browser (IndexedDB), best effort
+  let db = null;
+  const dbReady = new Promise((res) => {
+    try {
+      const r = indexedDB.open("sonic-spectrums", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("sounds");
+      r.onsuccess = () => { db = r.result; res(); };
+      r.onerror = () => res();
+    } catch { res(); }
+  });
+  const sounds = (mode) => db.transaction("sounds", mode).objectStore("sounds");
+
+  const picker = document.getElementById("picker");
+  let pickerSlot = null;
+  picker.addEventListener("change", () => { if (pickerSlot) pickerSlot.add(picker.files[0]); picker.value = ""; });
+
+  // ---- One slide per spectrum
+  function makeSlide(spec, index) {
+    const el = document.getElementById("slide").content.firstElementChild.cloneNode(true);
+    const $ = (sel) => el.querySelector(sel);
+    const SIDES = { l: spec.left, r: spec.right };
+    el.setAttribute("aria-label", `${index + 1} of ${SPECTRUMS.length}: ${spec.left} to ${spec.right}`);
+    $(".pole.l").insertAdjacentHTML("afterbegin", spec.leftSvg);
+    $(".pole.r").insertAdjacentHTML("afterbegin", spec.rightSvg);
+    $(".pole.l .label").textContent = spec.left;
+    $(".pole.r .label").textContent = spec.right;
+    $(".sounds.l").setAttribute("aria-label", `${spec.left} sounds`);
+    $(".sounds.r").setAttribute("aria-label", `${spec.right} sounds`);
+    const scale = $(".scale"), readout = $(".readout"), marksEl = $(".marks"), avgEl = $(".avg"), countEl = $(".count");
+    scale.setAttribute("aria-label", `${spec.left} to ${spec.right}`);
+
+    // Position: 0 (left end) … 1 (right end)
+    let pos = 0.5;
+    const describe = (p) => {
+      const v = Math.round((p - 0.5) * 200);
+      if (Math.abs(v) < 4) return { v: 0, text: "Neutral" };
+      const side = (v < 0 ? spec.left : spec.right).toLowerCase();
+      const n = Math.abs(v);
+      const word = n > 80 ? "Very " : n > 40 ? "" : "Slightly ";
+      return { v, text: word ? word + side : side[0].toUpperCase() + side.slice(1) };
+    };
+    const set = (p) => {
+      pos = Math.min(1, Math.max(0, p));
+      el.style.setProperty("--pos", pos);
+      const d = describe(pos);
+      readout.textContent = d.text;
+      scale.setAttribute("aria-valuenow", d.v);
+      scale.setAttribute("aria-valuetext", d.text);
+      slide.onchange?.();
+    };
+
+    // Drag (mouse, pen, touch)
+    const fromEvent = (e) => { const r = scale.getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
+    scale.addEventListener("pointerdown", (e) => { scale.setPointerCapture(e.pointerId); el.classList.add("dragging"); set(fromEvent(e)); });
+    scale.addEventListener("pointermove", (e) => { if (el.classList.contains("dragging")) set(fromEvent(e)); });
+    const end = () => el.classList.remove("dragging");
+    scale.addEventListener("pointerup", end);
+    scale.addEventListener("pointercancel", end);
+    scale.addEventListener("dblclick", () => place());
+
+    // Answers from the room: place, undo, reset. Each spectrum keeps its own while the file is open,
+    // so going back to one shows its answers again; reopening the file starts clean.
+    let answers = [];
+    const mean = () => (answers.length ? answers.reduce((s, a) => s + a, 0) / answers.length : null);
+    const render = (animateLast) => {
+      marksEl.replaceChildren();
+      const rows = [];   // stack marks that sit close together so every answer stays visible
+      answers.forEach((a, k) => {
+        let row = 0;
+        while ((rows[row] || []).some((b) => Math.abs(b - a) < 0.012)) row++;
+        (rows[row] ||= []).push(a);
+        const m = document.createElement("div");
+        m.className = "mark" + (animateLast && k === answers.length - 1 ? "" : " still");
+        m.style.left = a * 100 + "%";
+        m.style.top = 80 + 52 + row * 24 + "px";
+        marksEl.append(m);
+      });
+      const avg = mean();
+      if (avg !== null) {
+        avgEl.style.left = avg * 100 + "%";
+        avgEl.querySelector("span").textContent = answers.length > 1 ? `Room · ${describe(avg).text.toLowerCase()}` : "Room";
+      }
+      avgEl.hidden = avg === null;
+      countEl.textContent = answers.length ? `${answers.length} ${answers.length === 1 ? "answer" : "answers"}` : "";
+      slide.onchange?.();
+    };
+    const place = () => { answers.push(pos); render(true); };
+    const undo = () => { answers.pop(); render(); };
+
+    // Three sounds per side. Clicking one plays it and makes it that side's pick (yellow).
+    let picks = { l: null, r: null };
+    const slots = [];
+    const drawSlot = (s) => {
+      const playing = player === s && !audio.paused;
+      const picked = picks[s.side] === s.i && s.url;
+      s.el.className = "chip" + (s.url ? "" : " empty") + (playing ? " playing" : "") + (picked ? " picked" : "");
+      s.el.querySelector(".ico").innerHTML = !s.url ? ADD : playing ? PAUSE : PLAY;
+      s.el.querySelector(".name").textContent = s.url ? s.name : "Add sound";
+      s.el.title = s.url ? `${s.name}\nClick to play and pick · drop a file to replace · Shift-click to choose another` : "Click to choose a file, or drop one here";
+      s.el.setAttribute("aria-label", `${SIDES[s.side]} sound ${s.i + 1}: ` + (s.url ? `${s.name}${picked ? ", picked" : ""}` : "empty, add a sound"));
+      s.el.setAttribute("aria-pressed", picked ? "true" : "false");
+    };
+    const drawAll = () => slots.forEach(drawSlot);
+    const tidy = (n) => n.replace(/\.[^.]+$/, "").replace(/^\d+\s*[-_.)]?\s*/, "");
+    const stop = (s) => { if (player === s) { audio.pause(); audio.removeAttribute("src"); player = null; } };
+    const setSound = (s, file, name) => {
+      if (s.url && s.url.startsWith("blob:")) URL.revokeObjectURL(s.url);
+      stop(s);
+      s.url = URL.createObjectURL(file);
+      s.name = tidy(name || file.name);
+      drawSlot(s);
+    };
+    const clearSound = (s) => {
+      if (s.url && s.url.startsWith("blob:")) URL.revokeObjectURL(s.url);
+      stop(s);
+      s.url = null; s.name = "";
+      if (picks[s.side] === s.i) picks[s.side] = null;
+      drawSlot(s);
+    };
+    // Sounds dropped in or removed are remembered by this browser, so they're still there next time the deck
+    // is opened. What it keeps per slot, compared with the sounds built into the file:
+    // { name, blob } for a sound dropped in, { removed: true } for one taken out. "base" is the built-in
+    // sound it replaced, so a change is dropped once the file is rebuilt with different sounds.
+    const saveChange = (s, rec) => {
+      try {
+        if (!db) return;
+        const st = sounds("readwrite");
+        rec ? st.put({ ...rec, base: s.presetName ?? null, spectrum: spec.id, side: s.side, slot: s.i }, s.id) : st.delete(s.id);
+      } catch {}
+    };
+    const applyChange = (s, rec) => {
+      if (rec.removed) clearSound(s);
+      else setSound(s, rec.blob, rec.name);
+    };
+    const playSlot = (s) => {
+      if (!s || !s.url) return;
+      if (player === s) { audio.paused ? audio.play().catch(() => {}) : audio.pause(); }
+      else { player = s; audio.src = s.url; audio.play().catch(() => {}); }
+      picks[s.side] = s.i;
+      drawAll();
+    };
+    for (const side of ["l", "r"]) {
+      const wrap = $(".sounds." + side);
+      for (let i = 0; i < 3; i++) {
+        const holder = document.createElement("div");
+        holder.className = "slot";
+        const b = document.createElement("button");
+        b.type = "button";
+        b.innerHTML = '<span class="ico"></span><span class="name"></span><span class="prog"></span>';
+        const x = document.createElement("button");
+        x.type = "button";
+        x.className = "x";
+        x.innerHTML = '<svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg>';
+        holder.append(b, x);
+        const s = { id: spec.id + ":" + side + i, side, i, name: "", url: null, el: b, draw: drawAll, record: null };
+        s.add = (file) => {
+          if (!isAudio(file)) return;
+          setSound(s, file);
+          s.record = { name: file.name, blob: file };
+          saveChange(s, s.record);
+        };
+        // Take the sound out of the slot, with a moment to undo it
+        s.remove = () => {
+          if (!s.url) return;
+          const before = { record: s.record, name: s.name, url: s.url, picked: picks[s.side] === s.i };
+          if (s.url.startsWith("blob:")) s.url = null;   // keep built-in sounds' data for undo; dropped ones are kept in the record
+          clearSound(s);
+          s.record = s.presetName ? { removed: true } : null;
+          saveChange(s, s.record);
+          toast(`Removed “${before.name}”`, () => {
+            s.record = before.record;
+            if (before.record && !before.record.removed) setSound(s, before.record.blob, before.record.name);
+            else { s.url = before.url; s.name = before.name; }
+            if (before.picked) picks[s.side] = s.i;
+            saveChange(s, s.record);
+            drawAll();
+          });
+        };
+        x.addEventListener("click", () => s.remove());
+        x.setAttribute("aria-label", `Remove ${SIDES[side]} sound ${i + 1}`);
+        b.addEventListener("click", (e) => (!s.url || e.shiftKey ? (pickerSlot = s, picker.click()) : playSlot(s)));
+        b.addEventListener("dragover", (e) => { e.preventDefault(); b.classList.add("target"); });
+        b.addEventListener("dragleave", () => b.classList.remove("target"));
+        b.addEventListener("drop", (e) => {
+          e.preventDefault(); e.stopPropagation(); b.classList.remove("target"); document.body.classList.remove("over");
+          s.add([...e.dataTransfer.files].find(isAudio));
+        });
+        wrap.append(holder);
+        slots.push(s);
+      }
+    }
+    // The spectrum's own sounds, built into the file
+    for (const side of ["l", "r"]) (spec.sounds?.[side] || []).forEach((p, i) => {
+      const s = slots[(side === "l" ? 0 : 3) + i];
+      if (s) { s.url = p.src; s.name = p.name; s.presetName = p.name; }
+    });
+    drawAll();
+    // …unless this browser has changed a slot since (a sound dropped in, or one removed)
+    dbReady.then(() => {
+      if (!db) return;
+      try {
+        const st = sounds("readwrite");
+        slots.forEach((s) => {
+          const r = st.get(s.id);
+          r.onsuccess = () => {
+            const rec = r.result;
+            if (!rec) return;
+            // Changes saved before "base" existed always apply; others only while the file has the same built-in sound
+            if ("base" in rec && rec.base !== (s.presetName ?? null)) { st.delete(s.id); return; }
+            // …and once the same sound has been built into the file, the browser's copy isn't needed
+            if (!rec.removed && s.presetName && tidy(rec.name || "") === s.presetName) { st.delete(s.id); return; }
+            s.record = rec;
+            applyChange(s, rec);
+          };
+        });
+      } catch {}
+    });
+
+    const reset = () => {
+      answers = []; render(); set(0.5);
+      picks = { l: null, r: null };
+      if (slots.includes(player)) audio.pause();
+      drawAll();
+    };
+    const fillSide = (side, files) => {
+      files = files.filter(isAudio);
+      const mine = slots.filter((s) => s.side === side);
+      const free = mine.filter((s) => !s.url);
+      const targets = free.length >= files.length ? free : mine;
+      files.slice(0, 3).forEach((f, k) => targets[k].add(f));
+    };
+
+    const slide = { el, spec, set, remove: (s) => s && s.remove(), get pos() { return pos; }, mean, get count() { return answers.length; },
+      place, undo, reset, playSlot, slots, drawAll, fillSide, SIDES, scale, onchange: null };
+    set(0.5); render();
+    return slide;
+  }
+
+  const slides = SPECTRUMS.map(makeSlide);
+  const firstUi = deck.firstElementChild;
+  slides.forEach((s) => deck.insertBefore(s.el, firstUi));
+  if (slides.length < 2) deck.classList.add("single");
+  ["play", "pause", "ended"].forEach((ev) => audio.addEventListener(ev, () => player?.draw()));
+  audio.addEventListener("timeupdate", () => { if (player && audio.duration) player.el.style.setProperty("--p", audio.currentTime / audio.duration); });
+
+  // ---- "Removed … Undo"
+  const toastEl = document.getElementById("toast"), toastText = document.getElementById("toastText");
+  let toastUndo = null, toastTimer;
+  const hideToast = () => { toastEl.classList.remove("show"); toastUndo = null; };
+  function toast(text, undo) {
+    toastText.textContent = text;
+    toastUndo = undo;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, 8000);
+  }
+  const undoLast = () => { if (!toastUndo) return false; const u = toastUndo; hideToast(); u(); return true; };
+  document.getElementById("toastUndo").addEventListener("click", undoLast);
+
+  // ---- Handing over the sounds this browser keeps. Opening the deck with "#export-sounds" at the end of its
+  // address downloads them as one file ("Sonic Spectrums sounds.json"), so they can be built into the deck
+  // (see the README). There's no button for it on the slides.
+  const asDataUrl = (blob) => new Promise((res) => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = () => res(null); f.readAsDataURL(blob); });
+  async function exportSounds() {
+    if (!db) return 0;
+    const recs = await new Promise((res) => {
+      const out = [];
+      const c = sounds("readonly").openCursor();
+      c.onsuccess = () => { const cur = c.result; if (!cur) return res(out); out.push({ key: cur.key, ...cur.value }); cur.continue(); };
+      c.onerror = () => res(out);
+    });
+    const slotsOut = [];
+    for (const r of recs) {
+      const [spectrum, where] = String(r.key).split(":");
+      const side = r.side || where[0], slot = r.slot ?? +where.slice(1);
+      const spec = SPECTRUMS.find((x) => x.id === spectrum);
+      const item = { spectrum, side, sideName: spec ? (side === "l" ? spec.left : spec.right) : side, slot: slot + 1 };
+      if (r.removed) item.removed = true;
+      else { item.name = r.name; item.data = await asDataUrl(r.blob); }
+      slotsOut.push(item);
+    }
+    const blob = new Blob([JSON.stringify({ format: "sonic-spectrums-sounds", version: 1, saved: new Date().toString(), slots: slotsOut })], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "Sonic Spectrums sounds.json";
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    return slotsOut.length;
+  }
+  if (location.hash === "#export-sounds") {
+    history.replaceState(null, "", location.pathname);
+    dbReady.then(exportSounds);
+  }
+
+  // ---- Moving between slides
+  const where = document.getElementById("where");
+  const prevBtn = document.getElementById("prev"), nextBtn = document.getElementById("next");
+  const slug = (s) => s.spec.id.toLowerCase();
+  let at = Math.max(0, slides.findIndex((s) => "#" + slug(s) === location.hash));
+
+  const show = (i, fromHash) => {
+    i = Math.max(0, Math.min(slides.length - 1, i));
+    if (i !== at) { audio.pause(); }
+    at = i;
+    slides.forEach((s, k) => {
+      s.el.classList.toggle("active", k === at);
+      s.el.classList.toggle("before", k < at);
+      s.el.setAttribute("aria-hidden", k === at ? "false" : "true");
+      s.el.inert = k !== at;
+    });
+    where.textContent = `${at + 1} / ${slides.length}`;
+    prevBtn.disabled = at === 0;
+    nextBtn.disabled = at === slides.length - 1;
+    const s = slides[at];
+    document.title = slides.length > 1 ? `Sonic Spectrums: ${s.spec.left} to ${s.spec.right}` : document.title;
+    if (!fromHash && slides.length > 1) history.replaceState(null, "", "#" + slug(s));
+    hint.innerHTML = hintText(s);
+    drawOverview();
+  };
+  const go = (d) => show(at + d);
+  prevBtn.addEventListener("click", () => go(-1));
+  nextBtn.addEventListener("click", () => go(1));
+  where.addEventListener("click", () => toggleOverview());
+  addEventListener("hashchange", () => {
+    const i = slides.findIndex((s) => "#" + slug(s) === location.hash);
+    if (i >= 0 && i !== at) show(i, true);
+  });
+
+  // ---- Overview: all spectrums at once
+  const cards = slides.map((s, k) => {
+    const c = document.createElement("button");
+    c.type = "button";
+    c.className = "card";
+    c.innerHTML = `<span class="n">${k + 1}</span><span class="meta"></span><span class="icons">${s.spec.leftSvg}${s.spec.rightSvg}</span>
+      <span class="foot"><span class="line"><b></b><u hidden></u></span><span class="names"><span></span><span></span></span></span>`;
+    const names = c.querySelectorAll(".names span");
+    names[0].textContent = s.spec.left; names[1].textContent = s.spec.right;
+    c.setAttribute("aria-label", `${k + 1}: ${s.spec.left} to ${s.spec.right}`);
+    c.addEventListener("click", () => { closeOverview(); show(k); });
+    overview.append(c);
+    return c;
+  });
+  function drawOverview() {
+    cards.forEach((c, k) => {
+      const s = slides[k], avg = s.mean();
+      c.classList.toggle("current", k === at);
+      c.style.setProperty("--pos", s.pos);
+      const u = c.querySelector("u");
+      u.hidden = avg === null;
+      if (avg !== null) u.style.setProperty("--avg", avg);
+      c.querySelector(".meta").textContent = s.count ? `${s.count} ${s.count === 1 ? "answer" : "answers"}` : "";
+    });
+  }
+  slides.forEach((s) => (s.onchange = () => { if (overview.classList.contains("open")) drawOverview(); }));
+  const openOverview = () => {
+    if (slides.length < 2) return;
+    drawOverview();
+    overview.classList.add("open"); overview.setAttribute("aria-hidden", "false");
+    cards[at].focus({ preventScroll: true });
+  };
+  const closeOverview = () => {
+    overview.classList.remove("open"); overview.setAttribute("aria-hidden", "true");
+    if (document.activeElement && overview.contains(document.activeElement)) document.activeElement.blur();
+  };
+  const toggleOverview = () => (overview.classList.contains("open") ? closeOverview() : openOverview());
+
+  // ---- Key hints
+  const hint = document.getElementById("hint");
+  const hintText = () =>
+    (slides.length > 1 ? "<kbd>↑</kbd><kbd>↓</kbd> spectrums · <kbd>G</kbd> all · " : "") +
+    "<kbd>←</kbd><kbd>→</kbd> move · <kbd>1</kbd>–<kbd>6</kbd> sounds · <kbd>Space</kbd> play · <kbd>Enter</kbd> answer · <kbd>⌫</kbd> undo answer · " +
+    "<kbd>×</kbd> on a sound removes it, <kbd>Z</kbd> undo · <kbd>F</kbd> full screen";
+  let hintTimer;
+  addEventListener("pointermove", () => {
+    document.body.classList.add("show-ui");
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => document.body.classList.remove("show-ui"), 2500);
+  });
+
+  // ---- Dropping sounds onto either half of the slide fills that side's empty slots, in order
+  const dropEl = document.getElementById("drop");
+  const sideAt = (e) => (e.clientX < innerWidth / 2 ? "l" : "r");
+  addEventListener("dragover", (e) => {
+    e.preventDefault();
+    document.body.classList.add("over");
+    dropEl.textContent = `Drop to add ${slides[at].SIDES[sideAt(e)].toLowerCase()} sounds`;
+  });
+  addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("over"); });
+  addEventListener("drop", (e) => {
+    e.preventDefault(); document.body.classList.remove("over");
+    slides[at].fillSide(sideAt(e), [...e.dataTransfer.files]);
+  });
+
+  // ---- Keyboard. Up/down (and Page Up/Down, which presentation clickers send) move between spectrums;
+  // left/right move the handle.
+  addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const s = slides[at];
+    const step = e.shiftKey ? 0.1 : 0.02;
+    const inOverview = overview.classList.contains("open");
+    if (inOverview) {
+      const cols = 3;
+      const k = cards.indexOf(document.activeElement);
+      const move = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[e.key];
+      if (move !== undefined) { cards[Math.max(0, Math.min(cards.length - 1, (k < 0 ? at : k) + move))].focus(); e.preventDefault(); return; }
+      if (e.key === "Escape" || e.key === "g" || e.key === "G") { closeOverview(); e.preventDefault(); }
+      return;   // Enter and Space press the focused card
+    }
+    switch (e.key) {
+      case "ArrowDown": go(1); break;
+      case "ArrowUp": go(-1); break;
+      case "PageDown": go(1); break;
+      case "PageUp": go(-1); break;
+      case "ArrowRight": s.set(s.pos + step); break;
+      case "ArrowLeft": s.set(s.pos - step); break;
+      case "Home": show(0); break;
+      case "End": show(slides.length - 1); break;
+      case "Enter": if (e.target.closest?.("button")) return; s.place(); break;
+      case "Backspace": case "Delete": s.undo(); break;
+      case "z": case "Z": if (!undoLast()) return; break;
+      case "r": case "R": s.reset(); break;
+      case "g": case "G": case "Escape": openOverview(); break;
+      case "f": case "F": document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()?.catch(() => {}); break;
+      case " ": if (e.target.closest?.("button") || e.repeat) return; if (player && s.slots.includes(player)) s.playSlot(player); break;
+      case "1": case "2": case "3": case "4": case "5": case "6": s.playSlot(s.slots[+e.key - 1]); break;
+      case "?": case "h": case "H": document.body.classList.toggle("show-ui"); return;
+      default: return;
+    }
+    e.preventDefault();
+  });
+
+  // Swipe sideways on a touch screen, away from the handle, to change spectrum
+  let touchX = null;
+  deck.addEventListener("touchstart", (e) => { touchX = e.target.closest(".scale, .chip, .nav, .overview") ? null : e.touches[0].clientX; }, { passive: true });
+  deck.addEventListener("touchend", (e) => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 60) go(dx < 0 ? 1 : -1);
+    touchX = null;
+  });
+
+  show(at, true);
+}
+</script>
+</body>
+</html>

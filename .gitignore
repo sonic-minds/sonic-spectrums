@@ -1,0 +1,4 @@
+.DS_Store
+# left behind if an import is interrupted
+.incoming-*
+__pycache__/
