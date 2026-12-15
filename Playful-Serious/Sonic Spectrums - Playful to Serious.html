@@ -186,6 +186,16 @@ body.show-ui .ui, .ui:focus-within { opacity: 1; }
 .card .names { display: flex; justify-content: space-between; font: 400 26px/1 var(--sm-font); }
 .card .meta { position: absolute; right: 32px; top: 28px; font: 600 18px/1 var(--sm-font); color: var(--quiet); }
 
+/* ---- Hidden (default) vs edit mode. Hidden keeps track names secret and the sounds fixed;
+   E switches to editing, where names show and sounds can be added, replaced or removed. */
+body:not(.editing) .slot .x { display: none; }
+body:not(.editing) .chip.empty { visibility: hidden; }
+.mode { position: absolute; right: 44px; top: 40px; z-index: 4; display: none; align-items: center; gap: 10px; height: 40px; padding: 0 18px;
+  border-radius: 9999px; background: var(--sm-yellow); color: var(--sm-ink); font: 600 17px/1 var(--sm-font); }
+.mode kbd { font: 600 14px/1 var(--sm-font); padding: 3px 7px; border: 1px solid rgba(26,26,26,0.4); border-radius: 3px; }
+body.editing .mode { display: inline-flex; }
+.toast:not(.has-undo) button { display: none; }
+
 .drop { position: absolute; inset: 24px; border: 2px dashed rgba(255,255,255,0.4); display: grid; place-items: center; z-index: 5;
   font: 600 32px/1 var(--sm-font); color: var(--body); opacity: 0; pointer-events: none; transition: opacity var(--sm-dur-fast) var(--sm-ease); }
 body.over .drop { opacity: 1; }
@@ -208,6 +218,7 @@ body.over .drop { opacity: 1; }
   </section>
   <div class="toast" id="toast" role="status"><span id="toastText"></span><button type="button" id="toastUndo">Undo</button></div>
   <div class="drop" id="drop"></div>
+  <div class="mode" id="mode" role="status">Editing · names shown <kbd>E</kbd> to hide</div>
   <input type="file" id="picker" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.aif,.aiff" hidden>
 </main>
 
@@ -237,6 +248,7 @@ body.over .drop { opacity: 1; }
   const SPECTRUMS = window.SPECTRUMS || [];
   const audio = new Audio();            // one player for the whole deck
   let player = null;                    // the slot loaded in the player
+  let editing = false;                  // hidden by default: track names are secret and sounds can't be changed
   const PLAY = '<svg viewBox="0 0 12 12"><path d="M3 1.5v9l7.5-4.5z"/></svg>';
   const PAUSE = '<svg viewBox="0 0 12 12"><path d="M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z"/></svg>';
   const ADD = '<svg viewBox="0 0 12 12"><path d="M5.25 1.5h1.5v3.75h3.75v1.5H6.75v3.75h-1.5V6.75H1.5v-1.5h3.75z"/></svg>';
@@ -343,9 +355,13 @@ body.over .drop { opacity: 1; }
       const picked = picks[s.side] === s.i && s.url;
       s.el.className = "chip" + (s.url ? "" : " empty") + (playing ? " playing" : "") + (picked ? " picked" : "");
       s.el.querySelector(".ico").innerHTML = !s.url ? ADD : playing ? PAUSE : PLAY;
-      s.el.querySelector(".name").textContent = s.url ? s.name : "Add sound";
-      s.el.title = s.url ? `${s.name}\nClick to play and pick · drop a file to replace · Shift-click to choose another` : "Click to choose a file, or drop one here";
-      s.el.setAttribute("aria-label", `${SIDES[s.side]} sound ${s.i + 1}: ` + (s.url ? `${s.name}${picked ? ", picked" : ""}` : "empty, add a sound"));
+      const key = (s.side === "l" ? 1 : 4) + s.i;   // the number key that plays it
+      const shown = editing ? s.name : `Sound ${key}`;
+      s.el.querySelector(".name").textContent = s.url ? shown : "Add sound";
+      s.el.title = !editing ? (s.url ? `Click to play and pick (key ${key})` : "") :
+        s.url ? `${s.name}\nClick to play and pick · drop a file to replace · Shift-click to choose another` : "Click to choose a file, or drop one here";
+      s.el.tabIndex = s.url || editing ? 0 : -1;
+      s.el.setAttribute("aria-label", `${SIDES[s.side]} sound ${s.i + 1}: ` + (s.url ? `${shown}${picked ? ", picked" : ""}` : "empty, add a sound"));
       s.el.setAttribute("aria-pressed", picked ? "true" : "false");
     };
     const drawAll = () => slots.forEach(drawSlot);
@@ -402,14 +418,14 @@ body.over .drop { opacity: 1; }
         holder.append(b, x);
         const s = { id: spec.id + ":" + side + i, side, i, name: "", url: null, el: b, draw: drawAll, record: null };
         s.add = (file) => {
-          if (!isAudio(file)) return;
+          if (!editing || !isAudio(file)) return;
           setSound(s, file);
           s.record = { name: file.name, blob: file };
           saveChange(s, s.record);
         };
         // Take the sound out of the slot, with a moment to undo it
         s.remove = () => {
-          if (!s.url) return;
+          if (!editing || !s.url) return;
           const before = { record: s.record, name: s.name, url: s.url, picked: picks[s.side] === s.i };
           if (s.url.startsWith("blob:")) s.url = null;   // keep built-in sounds' data for undo; dropped ones are kept in the record
           clearSound(s);
@@ -426,8 +442,8 @@ body.over .drop { opacity: 1; }
         };
         x.addEventListener("click", () => s.remove());
         x.setAttribute("aria-label", `Remove ${SIDES[side]} sound ${i + 1}`);
-        b.addEventListener("click", (e) => (!s.url || e.shiftKey ? (pickerSlot = s, picker.click()) : playSlot(s)));
-        b.addEventListener("dragover", (e) => { e.preventDefault(); b.classList.add("target"); });
+        b.addEventListener("click", (e) => (editing && (!s.url || e.shiftKey) ? (pickerSlot = s, picker.click()) : playSlot(s)));
+        b.addEventListener("dragover", (e) => { e.preventDefault(); if (editing) b.classList.add("target"); });
         b.addEventListener("dragleave", () => b.classList.remove("target"));
         b.addEventListener("drop", (e) => {
           e.preventDefault(); e.stopPropagation(); b.classList.remove("target"); document.body.classList.remove("over");
@@ -497,13 +513,24 @@ body.over .drop { opacity: 1; }
   const hideToast = () => { toastEl.classList.remove("show"); toastUndo = null; };
   function toast(text, undo) {
     toastText.textContent = text;
-    toastUndo = undo;
+    toastUndo = undo || null;
+    toastEl.classList.toggle("has-undo", !!undo);
     toastEl.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(hideToast, 8000);
   }
   const undoLast = () => { if (!toastUndo) return false; const u = toastUndo; hideToast(); u(); return true; };
   document.getElementById("toastUndo").addEventListener("click", undoLast);
+
+  // ---- Hidden vs edit mode (E). Each time the deck opens it starts hidden.
+  const setEditing = (on) => {
+    editing = on;
+    document.body.classList.toggle("editing", on);
+    if (!on) hideToast();
+    slides.forEach((sl) => sl.drawAll());
+    hint.innerHTML = hintText();
+    toast(on ? "Editing: track names shown, sounds can be added or removed" : "Track names hidden");
+  };
 
   // ---- Handing over the sounds this browser keeps. Opening the deck with "#export-sounds" at the end of its
   // address downloads them as one file ("Sonic Spectrums sounds.json"), so they can be built into the deck
@@ -617,7 +644,7 @@ body.over .drop { opacity: 1; }
   const hintText = () =>
     (slides.length > 1 ? "<kbd>↑</kbd><kbd>↓</kbd> spectrums · <kbd>G</kbd> all · " : "") +
     "<kbd>←</kbd><kbd>→</kbd> move · <kbd>1</kbd>–<kbd>6</kbd> sounds · <kbd>Space</kbd> play · <kbd>Enter</kbd> answer · <kbd>⌫</kbd> undo answer · " +
-    "<kbd>×</kbd> on a sound removes it, <kbd>Z</kbd> undo · <kbd>F</kbd> full screen";
+    (editing ? "<kbd>×</kbd> on a sound removes it, <kbd>Z</kbd> undo · <kbd>E</kbd> hide names" : "<kbd>E</kbd> edit") + " · <kbd>F</kbd> full screen";
   let hintTimer;
   addEventListener("pointermove", () => {
     document.body.classList.add("show-ui");
@@ -631,12 +658,12 @@ body.over .drop { opacity: 1; }
   addEventListener("dragover", (e) => {
     e.preventDefault();
     document.body.classList.add("over");
-    dropEl.textContent = `Drop to add ${slides[at].SIDES[sideAt(e)].toLowerCase()} sounds`;
+    dropEl.textContent = editing ? `Drop to add ${slides[at].SIDES[sideAt(e)].toLowerCase()} sounds` : "Press E to edit, then drop sounds";
   });
   addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("over"); });
   addEventListener("drop", (e) => {
     e.preventDefault(); document.body.classList.remove("over");
-    slides[at].fillSide(sideAt(e), [...e.dataTransfer.files]);
+    if (editing) slides[at].fillSide(sideAt(e), [...e.dataTransfer.files]);
   });
 
   // ---- Keyboard. Up/down (and Page Up/Down, which presentation clickers send) move between spectrums;
@@ -665,7 +692,8 @@ body.over .drop { opacity: 1; }
       case "End": show(slides.length - 1); break;
       case "Enter": if (e.target.closest?.("button")) return; s.place(); break;
       case "Backspace": case "Delete": s.undo(); break;
-      case "z": case "Z": if (!undoLast()) return; break;
+      case "z": case "Z": if (!editing || !undoLast()) return; break;
+      case "e": case "E": setEditing(!editing); break;
       case "r": case "R": s.reset(); break;
       case "g": case "G": case "Escape": openOverview(); break;
       case "f": case "F": document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()?.catch(() => {}); break;

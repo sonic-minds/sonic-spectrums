@@ -17,6 +17,7 @@ Interactive exercise slides for Sonic Minds workshops, one per spectrum (from th
 | Enter · Backspace · R | Place an answer · undo the last answer · reset this spectrum |
 | × on a sound (hover) · Z | Remove that sound · undo the removal (or click Undo) |
 | F | Full screen |
+| E | Edit: show the track names and add or remove sounds. The deck opens hidden, showing "Sound 1"–"Sound 6" instead of names |
 
 Moving the mouse shows these hints and the slide controls (bottom right) for a moment. The address ends in the spectrum's name (for example `#warm-cold`), so a bookmark or reload opens that spectrum. Answers and picks stay on each spectrum while the file is open; reopening it starts clean.
 
